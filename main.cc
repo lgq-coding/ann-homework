@@ -16,6 +16,19 @@
 #include "flat_simd.h"
 #include "sq_simd.h"
 #include "pq_simd.h"
+#include "flat_simd_pthread.h"
+#include "flat_simd_openmp.h"
+#include "pq_simd_pthread.h"
+#include "pq_simd_openmp.h"
+#include "ivf_simd.h"
+#include "ivf_simd_pthread.h"
+#include "ivf_simd_openmp.h"
+#include "ivf_pq_simd.h"
+#include "ivf_pq_simd_v2.h"
+#include "ivf_pq_simd_pthread.h"
+#include "ivf_pq_simd_openmp.h"
+#include "hnsw_simd.h"
+#include "hnsw_parallel.h"
 
 using namespace hnswlib;
 
@@ -98,7 +111,25 @@ int main(int argc, char *argv[])
     // 下面是一个构建hnsw索引的示例
     // build_index(base, base_number, vecdim);
     // build_sq_index(base, base_number, vecdim);
-    build_pq_index("files/pq_codebook.fbin", "files/pq_codes.fbin", base_number);
+    // 以下为 SIMD 最终方案 
+    // 如果要用 PQ ，必须有下面的代码来加载 PQ 的码本和编码
+    // build_pq_index("files/pq_codebook.fbin", "files/pq_codes.fbin", base_number);
+    // 如果要用 IVF，必须有下面的代码来构建 IVF 索引
+    // IVFIndex ivf_index = build_ivf_index(base, base_number, vecdim, 256); // 256 个簇
+    // 以下为 IVF-PQ 的方案一及对应多线程版本所需代码
+    // build_pq_index("files/pq_codebook.fbin", "files/pq_codes.fbin", base_number);
+    // IVFPQIndex ivfpq_index = build_ivfpq_index(base, base_number, vecdim, 256);
+    // 以下为 IVF-PQ 的方案二所需代码（每簇独立训练 PQ 并保存到文件）
+    // std::string index_prefix = "files/ivfpq_percluster";
+    // IVFPQPerClusterIndex ivfpq_index;
+    // bool index_exists = (fopen((index_prefix + ".centroids").c_str(), "rb") != nullptr);
+    // if (index_exists) {
+    //     ivfpq_index.load(index_prefix);
+    //     printf("Loaded existing index from %s\n", index_prefix.c_str());
+    // } else {
+    //     size_t nlist = 256;   // 簇数量
+    //     ivfpq_index = build_ivfpq_percluster_index(base, base_number, vecdim, nlist, index_prefix);
+    // }
     
     // 查询测试代码
     for(int i = 0; i < test_number; ++i) {
@@ -110,9 +141,25 @@ int main(int argc, char *argv[])
         // 可以任意修改函数名，函数参数或者改为调用成员函数，但是不能修改函数返回值。
         // auto res = new_flat_search(base, test_query + i*vecdim, base_number, vecdim, k);
         // auto res = sq_search(base, test_query + i*vecdim, base_number, vecdim, k, 50);
-        auto res = pq_search(base, test_query + i*vecdim, base_number, vecdim, k, 1000);
-        
-        
+        // 以下为 SIMD 最终方案
+        // auto res = pq_search(base, test_query + i*vecdim, base_number, vecdim, k, 1000);
+        // 以下是多线程实验所有查询方案
+        // auto res = flat_search_parallel_pthread(base, test_query + i*vecdim, base_number, vecdim, k, 10, 6);
+        // auto res = flat_search_parallel_openmp(base, test_query + i*vecdim, base_number, vecdim, k, 100, 6);
+        // auto res = pq_search_parallel_pthread(base, test_query + i*vecdim, base_number, vecdim, k, 1000, 6);
+        // auto res = pq_search_parallel_openmp(base, test_query + i*vecdim, base_number, vecdim, k, 1000, 6);
+        // auto res = ivf_search(ivf_index, base, test_query + i*vecdim, k, 10);
+        // auto res = ivf_search_parallel_pthread(ivf_index, base, test_query + i*vecdim, k, 10, 10, 6);
+        // auto res = ivf_search_parallel_openmp(ivf_index, base, test_query + i*vecdim, k, 10, 10, 6);
+        // auto res = ivfpq_search(ivfpq_index, base, test_query + i*vecdim, k, 20, 1000);
+        // auto res = ivfpq_percluster_search(ivfpq_index, base, test_query + i*vecdim, k, 10, 1000);
+        // auto res = ivfpq_search_parallel_pthread(ivfpq_index, base, test_query + i*vecdim, k, 20, 1000, 2);
+        // auto res = ivfpq_search_parallel_openmp(ivfpq_index, base, test_query + i*vecdim, k, 20, 1000, 4);
+        // omp_set_num_threads(4); // 注：此处代码用于并行的HNSW，如果要用这一方案，需要替换hnswalg.h中searchBaseLayerST为文件中注释的部分
+        auto res = hnsw_search(base, test_query + i*vecdim, base_number, vecdim, k, 100);
+        // 以下为另一种多入口点方案的尝试
+        // auto res = hnsw_search_parallel(base, test_query + i*vecdim, base_number, vecdim, k, 2, 100);
+
         struct timeval newVal;
         ret = gettimeofday(&newVal, NULL);
         int64_t diff = (newVal.tv_sec * Converter + newVal.tv_usec) - (val.tv_sec * Converter + val.tv_usec);

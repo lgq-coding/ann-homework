@@ -9,6 +9,9 @@
 #include <unordered_set>
 #include <list>
 #include <memory>
+#include <omp.h>
+#include <vector>
+
 
 namespace hnswlib {
 typedef unsigned int tableint;
@@ -303,6 +306,133 @@ class HierarchicalNSW : public AlgorithmInterface<dist_t> {
 
         return top_candidates;
     }
+
+
+// template <bool bare_bone_search = true, bool collect_metrics = false>
+// std::priority_queue<std::pair<dist_t, tableint>, std::vector<std::pair<dist_t, tableint>>, CompareByFirst>
+// searchBaseLayerST(
+//     tableint ep_id,
+//     const void *data_point,
+//     size_t ef,
+//     BaseFilterFunctor* isIdAllowed = nullptr,
+//     BaseSearchStopCondition<dist_t>* stop_condition = nullptr) const {
+
+//     VisitedList *vl = visited_list_pool_->getFreeVisitedList();
+//     vl_type *visited_array = vl->mass;
+//     vl_type visited_array_tag = vl->curV;
+
+//     std::priority_queue<std::pair<dist_t, tableint>, std::vector<std::pair<dist_t, tableint>>, CompareByFirst> top_candidates;
+//     std::priority_queue<std::pair<dist_t, tableint>, std::vector<std::pair<dist_t, tableint>>, CompareByFirst> candidate_set;
+
+//     dist_t lowerBound;
+//     if (bare_bone_search || 
+//         (!isMarkedDeleted(ep_id) && ((!isIdAllowed) || (*isIdAllowed)(getExternalLabel(ep_id))))) {
+//         char* ep_data = getDataByInternalId(ep_id);
+//         dist_t dist = fstdistfunc_(data_point, ep_data, dist_func_param_);
+//         lowerBound = dist;
+//         top_candidates.emplace(dist, ep_id);
+//         if (!bare_bone_search && stop_condition) {
+//             stop_condition->add_point_to_result(getExternalLabel(ep_id), ep_data, dist);
+//         }
+//         candidate_set.emplace(-dist, ep_id);
+//     } else {
+//         lowerBound = std::numeric_limits<dist_t>::max();
+//         candidate_set.emplace(-lowerBound, ep_id);
+//     }
+//     visited_array[ep_id] = visited_array_tag;
+
+//     while (!candidate_set.empty()) {
+//         std::pair<dist_t, tableint> current_node_pair = candidate_set.top();
+//         dist_t candidate_dist = -current_node_pair.first;
+
+//         bool flag_stop_search;
+//         if (bare_bone_search) {
+//             flag_stop_search = candidate_dist > lowerBound;
+//         } else {
+//             if (stop_condition) {
+//                 flag_stop_search = stop_condition->should_stop_search(candidate_dist, lowerBound);
+//             } else {
+//                 flag_stop_search = candidate_dist > lowerBound && top_candidates.size() == ef;
+//             }
+//         }
+//         if (flag_stop_search) break;
+//         candidate_set.pop();
+
+//         tableint current_node_id = current_node_pair.second;
+//         int *data = (int *) get_linklist0(current_node_id);
+//         size_t size = getListCount((linklistsizeint*)data);
+//         if (collect_metrics) {
+//             metric_hops++;
+//             metric_distance_computations += size;
+//         }
+
+//         // ========== 修改开始 ==========
+//         // 步骤1：收集所有邻居的ID
+//         std::vector<tableint> neighbor_ids(size);
+//         for (size_t j = 1; j <= size; j++) {
+//             neighbor_ids[j-1] = *(data + j);
+//         }
+
+//         // 步骤2：并行计算距离（只计算未访问的）
+//         std::vector<dist_t> distances(size);
+//         #pragma omp parallel for
+//         for (int idx = 0; idx < (int)size; ++idx) {
+//             tableint candidate_id = neighbor_ids[idx];
+//             if (visited_array[candidate_id] == visited_array_tag) {
+//                 distances[idx] = std::numeric_limits<dist_t>::max();
+//             } else {
+//                 char *currObj1 = getDataByInternalId(candidate_id);
+//                 distances[idx] = fstdistfunc_(data_point, currObj1, dist_func_param_);
+//             }
+//         }
+
+//         // 步骤3：串行处理（标记visited + 更新候选堆）
+//         for (int idx = 0; idx < (int)size; ++idx) {
+//             tableint candidate_id = neighbor_ids[idx];
+//             dist_t dist = distances[idx];
+//             if (dist == std::numeric_limits<dist_t>::max()) continue; // 已访问或无效
+//             visited_array[candidate_id] = visited_array_tag;
+
+//             bool flag_consider_candidate;
+//             if (!bare_bone_search && stop_condition) {
+//                 flag_consider_candidate = stop_condition->should_consider_candidate(dist, lowerBound);
+//             } else {
+//                 flag_consider_candidate = top_candidates.size() < ef || lowerBound > dist;
+//             }
+//             if (flag_consider_candidate) {
+//                 candidate_set.emplace(-dist, candidate_id);
+//                 if (bare_bone_search || 
+//                     (!isMarkedDeleted(candidate_id) && ((!isIdAllowed) || (*isIdAllowed)(getExternalLabel(candidate_id))))) {
+//                     top_candidates.emplace(dist, candidate_id);
+//                     if (!bare_bone_search && stop_condition) {
+//                         stop_condition->add_point_to_result(getExternalLabel(candidate_id), getDataByInternalId(candidate_id), dist);
+//                     }
+//                 }
+//                 bool flag_remove_extra = false;
+//                 if (!bare_bone_search && stop_condition) {
+//                     flag_remove_extra = stop_condition->should_remove_extra();
+//                 } else {
+//                     flag_remove_extra = top_candidates.size() > ef;
+//                 }
+//                 while (flag_remove_extra) {
+//                     tableint id = top_candidates.top().second;
+//                     top_candidates.pop();
+//                     if (!bare_bone_search && stop_condition) {
+//                         stop_condition->remove_point_from_result(getExternalLabel(id), getDataByInternalId(id), dist);
+//                         flag_remove_extra = stop_condition->should_remove_extra();
+//                     } else {
+//                         flag_remove_extra = top_candidates.size() > ef;
+//                     }
+//                 }
+//                 if (!top_candidates.empty())
+//                     lowerBound = top_candidates.top().first;
+//             }
+//         }
+//         // ========== 修改结束 ==========
+//     }
+//     visited_list_pool_->releaseVisitedList(vl);
+//     return top_candidates;
+// }
 
 
     // bare_bone_search means there is no check for deletions and stop condition is ignored in return of extra performance
