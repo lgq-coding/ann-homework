@@ -29,6 +29,8 @@
 #include "ivf_pq_simd_openmp.h"
 #include "hnsw_simd.h"
 #include "hnsw_parallel.h"
+#include "pq_simd_fastscan.h"
+#include "pq_simd_fastscan_openmp.h"
 
 using namespace hnswlib;
 
@@ -113,7 +115,7 @@ int main(int argc, char *argv[])
     // build_sq_index(base, base_number, vecdim);
     // 以下为 SIMD 最终方案 
     // 如果要用 PQ ，必须有下面的代码来加载 PQ 的码本和编码
-    // build_pq_index("files/pq_codebook.fbin", "files/pq_codes.fbin", base_number);
+    build_pq_index("files/pq_codebook.fbin", "files/pq_codes.fbin", base_number);
     // 如果要用 IVF，必须有下面的代码来构建 IVF 索引
     // IVFIndex ivf_index = build_ivf_index(base, base_number, vecdim, 256); // 256 个簇
     // 以下为 IVF-PQ 的方案一及对应多线程版本所需代码
@@ -159,6 +161,8 @@ int main(int argc, char *argv[])
         auto res = hnsw_search(base, test_query + i*vecdim, base_number, vecdim, k, 100);
         // 以下为另一种多入口点方案的尝试
         // auto res = hnsw_search_parallel(base, test_query + i*vecdim, base_number, vecdim, k, 2, 100);
+        // auto res = pq_fastscan_search(base, test_query + i*vecdim, base_number, vecdim, k, 1000);
+        // auto res = pq_fastscan_search_parallel(base, test_query + i*vecdim, base_number, vecdim, k, 1000, 6);
 
         struct timeval newVal;
         ret = gettimeofday(&newVal, NULL);
