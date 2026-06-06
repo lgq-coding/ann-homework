@@ -1,6 +1,12 @@
 PQ index loaded: codebook 98304 bytes, codes 400000 bytes
-Loaded HNSW index from files/hnsw.index
-average recall: 0.991801
-average latency (us): 691.386
+PQ index loaded: codebook 98304 bytes, codes 400000 bytes
+PQ index loaded: codebook 98304 bytes, codes 400000 bytes
+PQ index loaded: codebook 98304 bytes, codes 400000 bytes
+PQ index loaded: codebook 98304 bytes, codes 400000 bytes
+PQ index loaded: codebook 98304 bytes, codes 400000 bytes
+PQ index loaded: codebook 98304 bytes, codes 400000 bytes
+PQ index loaded: codebook 98304 bytes, codes 400000 bytes
+average recall: 0.960853
+average latency (us): 411.132
 
 Authorized users only. All activities may be monitored and reported.
